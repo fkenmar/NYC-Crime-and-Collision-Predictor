@@ -89,17 +89,11 @@ function PrecinctMap({
       maxZoom: 14,
     }).setView([40.7128, -73.97], 10);
 
-    // Subtle dark basemap (CartoDB voyager dark)
-    L.tileLayer(
-      "https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_nolabels/{z}/{x}/{y}.png",
-      {
-        subdomains: "abcd",
-        maxZoom: 19,
-        opacity: 0.55,
-      }
-    ).addTo(map);
-
+    // Use the bundled precinct geometry as the map, without external basemap tiles.
     L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.control.attribution({ position: "bottomright", prefix: false })
+      .addAttribution('<a href="https://data.cityofnewyork.us/d/y76i-bdw7" target="_blank" rel="noopener noreferrer">NYC Open Data</a>')
+      .addTo(map);
 
     mapRef.current = map;
 
