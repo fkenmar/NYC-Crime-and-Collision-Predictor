@@ -175,11 +175,11 @@ function PrecinctMap({
       });
       if (isSel || isHover) lyr.bringToFront();
     });
-  }, [precinctValues, colorBy, hovered, selected, colorFor]);
+  }, [loaded, precinctValues, colorBy, hovered, selected, colorFor]);
 
   return (
     <div className="relative w-full h-full">
-      <div ref={containerRef} className="absolute inset-0 bg-neutral-950" />
+      <div ref={containerRef} className="absolute inset-0 z-0 bg-neutral-950" />
       {!loaded && !error && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-[11px] font-mono text-neutral-500 tracking-wider">
