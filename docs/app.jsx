@@ -30,280 +30,114 @@ function formatMetaDate(value) {
   });
 }
 
-function relativeTimeFromNow(value) {
-  const parsed = parseMetaDate(value);
-  if (!parsed) return "unknown";
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const WEEKDAYS = [0, 1, 2, 3, 4];
+const WEEKEND = [5, 6];
+const defaultFilters = () => ({
+  hour: 17, hourMode: "all", dows: new Set(ALL_DAYS), month: 6, colorBy: "demand",
+});
 
-  const diffMs = Date.now() - parsed.getTime();
-  const diffMinutes = Math.max(0, Math.round(diffMs / 60000));
-
-  if (diffMinutes < 1) return "just now";
-  if (diffMinutes < 60) return `${diffMinutes}m ago`;
-
-  const diffHours = Math.round(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-
-  const diffDays = Math.round(diffHours / 24);
-  return `${diffDays}d ago`;
+function timeOfDay(hour) {
+  return (hour % 12 || 12) + ":00 " + (hour < 12 ? "AM" : "PM");
 }
 
-// ---------- Filter rail ----------
-function FilterRail({ filters, setFilters, mobileOpen, onClose, meta }) {
-  const setHour = (h) => setFilters((f) => ({ ...f, hour: h }));
-  const toggleDow = (d) =>
-    setFilters((f) => {
-      const next = new Set(f.dows);
-      if (next.has(d)) {
-        if (next.size > 1) next.delete(d);
-      } else next.add(d);
-      return { ...f, dows: next };
+function FilterBar({ filters, setFilters }) {
+  const [customDays, setCustomDays] = useState(false);
+  const set = (next) => setFilters((previous) => ({ ...previous, ...next }));
+  const days = Array.from(filters.dows).sort((a, b) => a - b).join(",");
+  const dayPresets = { all: ALL_DAYS, weekdays: WEEKDAYS, weekend: WEEKEND };
+  const preset = Object.keys(dayPresets).find((key) => dayPresets[key].join(",") === days);
+  function toggleDay(day) {
+    setFilters((prev) => {
+      const next = new Set(prev.dows);
+      if (next.has(day) && next.size > 1) next.delete(day);
+      else if (!next.has(day)) next.add(day);
+      return { ...prev, dows: next };
     });
-  const setMonth = (m) => setFilters((f) => ({ ...f, month: m }));
-  const setColorBy = (c) => setFilters((f) => ({ ...f, colorBy: c }));
-  const setHourMode = (m) =>
-    setFilters((f) => ({ ...f, hourMode: m }));
+  }
 
   return (
-    <aside
-      className={`${
-        mobileOpen ? "flex" : "hidden"
-      } lg:flex w-full lg:w-[260px] lg:shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.06] bg-neutral-950 flex-col max-h-[72vh] lg:max-h-none overflow-y-auto`}
-    >
-      <div className="px-4 pt-4 pb-3 border-b border-white/[0.06] flex items-center justify-between">
-        <div className="text-[10px] font-mono text-neutral-500 tracking-[0.18em]">
-          FILTERS
-        </div>
-        <button
-          onClick={onClose}
-          className="lg:hidden text-[10px] font-mono text-neutral-500 hover:text-neutral-200 transition-colors"
-        >
-          CLOSE
-        </button>
+    <section className="scenario" aria-labelledby="scenario-heading">
+      <div className="scenario-head">
+        <h2 id="scenario-heading">Set the forecast window</h2>
+        <button type="button" className="quiet-action" onClick={() => { setFilters(defaultFilters()); setCustomDays(false); }}>Reset filters</button>
       </div>
+      <div className="scenario-grid">
+        <label>Month<select value={filters.month} onChange={(e) => set({ month: Number(e.target.value) })}>
+          {MONTH_LABELS.map((month, index) => <option key={month} value={index + 1}>{month} 2025</option>)}
+        </select></label>
+        <label>Days to include<select value={customDays ? "custom" : preset || "custom"} onChange={(e) => {
+          const value = e.target.value;
+          setCustomDays(value === "custom");
+          if (dayPresets[value]) set({ dows: new Set(dayPresets[value]) });
+        }}>
+          <option value="all">All days</option><option value="weekdays">Weekdays</option>
+          <option value="weekend">Weekend</option><option value="custom">Choose days</option>
+        </select></label>
+        <label>Time of day<select value={filters.hourMode === "all" ? "all" : String(filters.hour)} onChange={(e) => {
+          const value = e.target.value;
+          set(value === "all" ? { hourMode: "all" } : { hourMode: "single", hour: Number(value) });
+        }}>
+          <option value="all">All hours (average)</option>
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{timeOfDay(h)}</option>)}
+        </select></label>
+        <label>Map colors<select value={filters.colorBy} onChange={(e) => set({ colorBy: e.target.value })}>
+          <option value="demand">Demand level</option><option value="count">Estimated incident count</option>
+        </select></label>
+      </div>
+      {(customDays || !preset) && <fieldset className="day-choices"><legend>Days in this forecast</legend>
+        {DAY_LABELS.map((day, index) => <label key={day} className="day-choice">
+          <input type="checkbox" checked={filters.dows.has(index)} onChange={() => toggleDay(index)} />{day}
+        </label>)}
+      </fieldset>}
+    </section>
+  );
+}
 
-      {/* Hour */}
-      <Section
-        label="HOUR OF DAY"
-        right={
-          <div className="flex gap-0.5 text-[9px] font-mono">
-            <button
-              onClick={() => setHourMode("single")}
-              className={`px-1.5 py-0.5 rounded ${
-                filters.hourMode === "single"
-                  ? "bg-white/10 text-neutral-200"
-                  : "text-neutral-500 hover:text-neutral-300"
-              }`}
-            >
-              SINGLE
-            </button>
-            <button
-              onClick={() => setHourMode("all")}
-              className={`px-1.5 py-0.5 rounded ${
-                filters.hourMode === "all"
-                  ? "bg-white/10 text-neutral-200"
-                  : "text-neutral-500 hover:text-neutral-300"
-              }`}
-            >
-              24H AVG
-            </button>
-          </div>
-        }
-      >
-        <div className={filters.hourMode === "all" ? "opacity-40 pointer-events-none" : ""}>
-          <div className="flex items-baseline justify-between mb-1.5">
-            <span className="text-[28px] font-light tabular-nums text-neutral-100 tracking-tight">
-              {String(filters.hour).padStart(2, "0")}
-              <span className="text-neutral-500">:00</span>
-            </span>
-            <span className="text-[10px] font-mono text-neutral-500">
-              {hourLabel(filters.hour)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="23"
-            value={filters.hour}
-            onChange={(e) => setHour(parseInt(e.target.value, 10))}
-            className="w-full hour-slider"
-          />
-          <div className="flex justify-between mt-1">
-            {[0, 6, 12, 18, 23].map((h) => (
-              <span key={h} className="text-[9px] font-mono text-neutral-600">
-                {String(h).padStart(2, "0")}
-              </span>
-            ))}
-          </div>
-        </div>
-      </Section>
+function ForecastHeader() {
+  return <header className="forecast-header">
+    <div className="forecast-identity"><span className="forecast-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13m6-10v13" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg>
+    </span>Sentinel <span className="header-divider" /> <span>NYC data project</span></div>
+    <h1>NYC precinct demand forecast</h1>
+    <p>Compare estimated incident demand by precinct, day, and hour. The model uses historical arrest and crash records; this is not a live incident feed.</p>
+  </header>;
+}
 
-      {/* Day of week */}
-      <Section label="DAY OF WEEK">
-        <div className="grid grid-cols-7 gap-1">
-          {DAY_LABELS.map((d, i) => {
-            const active = filters.dows.has(i);
-            return (
-              <button
-                key={i}
-                onClick={() => toggleDow(i)}
-                className={`h-7 rounded text-[10px] font-mono transition-colors ${
-                  active
-                    ? "bg-teal-300/15 text-teal-200 border border-teal-300/30"
-                    : "border border-white/[0.06] text-neutral-500 hover:text-neutral-300 hover:border-white/15"
-                }`}
-              >
-                {d.slice(0, 1)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex gap-1.5 mt-2">
-          <SubChip
-            active={filters.dows.size === 7}
-            onClick={() =>
-              setFilters((f) => ({ ...f, dows: new Set([0, 1, 2, 3, 4, 5, 6]) }))
-            }
-          >
-            All
-          </SubChip>
-          <SubChip
-            active={
-              filters.dows.size === 5 &&
-              [0, 1, 2, 3, 4].every((d) => filters.dows.has(d))
-            }
-            onClick={() =>
-              setFilters((f) => ({ ...f, dows: new Set([0, 1, 2, 3, 4]) }))
-            }
-          >
-            Weekdays
-          </SubChip>
-          <SubChip
-            active={
-              filters.dows.size === 2 && filters.dows.has(5) && filters.dows.has(6)
-            }
-            onClick={() => setFilters((f) => ({ ...f, dows: new Set([5, 6]) }))}
-          >
-            Weekend
-          </SubChip>
-        </div>
-      </Section>
+function ForecastStats({ kpis, allHours }) {
+  return <dl className="forecast-stats">
+    <div><dt>Estimated citywide incidents</dt><dd>{formatNum(kpis.cityTotal)}</dd>
+      <span>{allHours ? "Per selected day" : "Per selected hour, averaged across chosen days"}</span></div>
+    <div><dt>Highest-demand precinct</dt><dd>#{String(kpis.peakPrecinct).padStart(3, "0")}</dd><span>{kpis.peakBoro || "NYC"}</span></div>
+    <div><dt>Busiest hour citywide</dt><dd>{timeOfDay(kpis.peakHour)}</dd><span>Across the selected month and days</span></div>
+  </dl>;
+}
 
-      {/* Month */}
-      <Section label="MONTH">
-        <div className="relative">
-          <select
-            value={filters.month}
-            onChange={(e) => setMonth(parseInt(e.target.value, 10))}
-            className="w-full appearance-none bg-white/[0.03] border border-white/[0.08] rounded px-3 py-2 text-[12px] text-neutral-200 focus:outline-none focus:border-teal-300/40 cursor-pointer"
-          >
-            {MONTH_LABELS.map((m, i) => (
-              <option key={i + 1} value={i + 1} className="bg-neutral-900">
-                {m} 2025
-              </option>
-            ))}
-          </select>
-          <svg
-            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-500"
-            width="10"
-            height="6"
-            viewBox="0 0 10 6"
-          >
-            <path d="M0 0 L5 6 L10 0" fill="currentColor" />
-          </svg>
-        </div>
-      </Section>
-
-      {/* Color by */}
-      <Section label="COLOR MAP BY">
-        <div className="flex bg-white/[0.03] border border-white/[0.06] rounded p-0.5">
-          <button
-            onClick={() => setColorBy("demand")}
-            className={`flex-1 px-2 py-1.5 text-[10px] font-mono rounded transition-colors ${
-              filters.colorBy === "demand"
-                ? "bg-white/10 text-neutral-100"
-                : "text-neutral-500 hover:text-neutral-300"
-            }`}
-          >
-            DEMAND LEVEL
+function PrecinctRanking({ rows, hovered, selected, onHover, onSelect }) {
+  const [expanded, setExpanded] = useState(false);
+  const peak = rows[0]?.value || 1;
+  return <section className="focus-card rank-card" aria-labelledby="rank-title">
+    <div className="card-top"><h2 id="rank-title">Highest-demand precincts</h2>
+      <p>Select a precinct to see its forecast by day and hour.</p></div>
+    <ol className="ranking-list">
+      {rows.slice(0, expanded ? 15 : 5).map((row, index) => {
+        const name = String(row.precinct).padStart(3, "0");
+        return <li key={row.precinct}>
+          <button type="button" className="rank-row" aria-pressed={selected === row.precinct}
+            data-highlighted={hovered === row.precinct} onClick={() => onSelect(row.precinct)}
+            onMouseEnter={() => onHover(row.precinct)} onMouseLeave={() => onHover(null)}>
+            <span className="rank-index">{String(index + 1).padStart(2, "0")}</span>
+            <span className="rank-info"><strong>Precinct {name}</strong><small>{window.NYPDData.BOROUGH_OF(row.precinct)}</small>
+              <span className="rank-track"><span style={{ width: Math.max(4, row.value / peak * 100) + "%", backgroundColor: DEMAND_COLORS[row.demand] }} /></span></span>
+            <span className="rank-value">{formatNum(row.value)}<small>est./hr</small></span>
           </button>
-          <button
-            onClick={() => setColorBy("count")}
-            className={`flex-1 px-2 py-1.5 text-[10px] font-mono rounded transition-colors ${
-              filters.colorBy === "count"
-                ? "bg-white/10 text-neutral-100"
-                : "text-neutral-500 hover:text-neutral-300"
-            }`}
-          >
-            RAW COUNT
-          </button>
-        </div>
-      </Section>
-
-      <Section label="MODEL">
-        <div className="space-y-1.5">
-          <ModelRow label="Type" value="Gradient Boost · v2.1" />
-          <ModelRow label="Predictions" value={formatMetaDate(meta.predictionsUpdatedAt)} />
-          <ModelRow label="Source data" value={formatMetaDate(meta.latestSourceUpdatedAt)} />
-          <ModelRow label="Window" value="2019–2025 · 7Y" />
-          <ModelRow label="MAE" value="3.42 incidents/hr" />
-        </div>
-      </Section>
-
-      <div className="lg:mt-auto px-4 py-3 border-t border-white/[0.06]">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-teal-300 animate-pulse" />
-          <span className="text-[10px] font-mono text-neutral-500">
-            SYNCED · {relativeTimeFromNow(meta.generatedAt)}
-          </span>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-function Section({ label, right, children }) {
-  return (
-    <div className="px-4 py-3.5 border-b border-white/[0.04]">
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="text-[9px] font-mono text-neutral-500 tracking-[0.18em]">
-          {label}
-        </span>
-        {right}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function SubChip({ children, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${
-        active
-          ? "bg-white/10 text-neutral-200"
-          : "text-neutral-500 hover:text-neutral-300"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ModelRow({ label, value }) {
-  return (
-    <div className="flex items-baseline justify-between text-[10px]">
-      <span className="text-neutral-500 font-mono">{label}</span>
-      <span className="text-neutral-300 font-mono tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-function hourLabel(h) {
-  if (h >= 6 && h < 12) return "MORNING";
-  if (h >= 12 && h < 17) return "AFTERNOON";
-  if (h >= 17 && h < 22) return "EVENING";
-  return "OVERNIGHT";
+        </li>;
+      })}
+    </ol>
+    {rows.length > 5 && <button type="button" className="quiet-action rank-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Show top 5" : "Show all 15 precincts"}
+    </button>}
+  </section>;
 }
 
 function summarizeDows(dows) {
@@ -312,63 +146,6 @@ function summarizeDows(dows) {
   if (values.length === 5 && values.every((d, i) => d === i)) return "Weekdays";
   if (values.length === 2 && values[0] === 5 && values[1] === 6) return "Weekend";
   return values.map((d) => DAY_LABELS[d].slice(0, 3)).join(", ");
-}
-
-// ---------- Top bar / KPIs ----------
-function TopBar({ kpis, filters }) {
-  return (
-    <header className="min-h-[60px] border-b border-white/[0.06] bg-neutral-950 flex items-stretch shrink-0 overflow-x-auto">
-      <div className="px-5 flex items-center gap-3 border-r border-white/[0.06] min-w-[260px]">
-        <div className="w-7 h-7 rounded bg-teal-300/10 border border-teal-300/30 flex items-center justify-center">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <path d="M7 1 L13 4 V8 C13 11 10 13 7 13 C4 13 1 11 1 8 V4 Z"
-              stroke="#5EEAD4" strokeWidth="1.2" />
-            <circle cx="7" cy="7" r="2" fill="#5EEAD4" />
-          </svg>
-        </div>
-        <div className="leading-tight">
-          <div className="text-[12px] text-neutral-100 font-medium tracking-tight">
-            Sentinel <span className="text-neutral-500 font-normal">/ NYPD Ops</span>
-          </div>
-          <div className="text-[9px] font-mono text-neutral-500 tracking-wider">
-            DEMAND FORECAST · v2.1
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 flex items-center">
-        <KPI label="Citywide forecast" value={formatNum(kpis.cityTotal)}
-          sub={`incidents in window`} />
-        <KPI label="Avg / precinct" value={formatNum(kpis.avg)}
-          sub={`across ${kpis.activePrecincts} precincts`} />
-        <KPI label="Peak precinct" value={`#${String(kpis.peakPrecinct).padStart(3, "0")}`}
-          sub={kpis.peakBoro} accent />
-        <KPI label="Peak hour" value={`${String(kpis.peakHour).padStart(2, "0")}:00`}
-          sub={`${formatNum(kpis.peakHourValue)} incidents`} />
-        <KPI label="High-demand precincts" value={kpis.highCount.toString()}
-          sub={`${Math.round((kpis.highCount / kpis.activePrecincts) * 100)}% of total`} />
-      </div>
-
-    </header>
-  );
-}
-
-function KPI({ label, value, sub, accent }) {
-  return (
-    <div className="px-5 py-2 border-r border-white/[0.04] min-w-[160px]">
-      <div className="text-[9px] font-mono text-neutral-500 tracking-[0.14em] uppercase mb-0.5">
-        {label}
-      </div>
-      <div className={`text-[20px] font-light tabular-nums tracking-tight ${
-        accent ? "text-teal-300" : "text-neutral-100"
-      }`}>
-        {value}
-      </div>
-      <div className="text-[9.5px] font-mono text-neutral-500 mt-0.5 truncate">
-        {sub}
-      </div>
-    </div>
-  );
 }
 
 // ---------- Side panel for selected precinct ----------
@@ -400,14 +177,14 @@ function PrecinctPanel({ precinct, filters, onClose }) {
     }
 
   return (
-    <div className="fixed inset-0 z-40 lg:absolute lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px]">
+    <div className="fixed inset-0 z-[1000] flex justify-end">
       <button
         type="button"
         onClick={onClose}
-        className="absolute inset-0 bg-neutral-950/96 backdrop-blur-sm lg:hidden"
+        className="absolute inset-0 bg-neutral-950/75 backdrop-blur-sm"
         aria-label="Close precinct details"
       />
-      <div className="relative h-full w-full bg-neutral-950 lg:border-l border-white/[0.08] shadow-2xl overflow-y-auto overscroll-y-contain">
+      <div className="relative h-full w-full sm:max-w-[28rem] bg-neutral-950 sm:border-l border-white/[0.08] shadow-2xl overflow-y-auto overscroll-y-contain">
         <div className="px-5 pt-4 pb-3 border-b border-white/[0.06] flex items-start justify-between">
           <div>
             <div className="text-[10px] font-mono text-neutral-500 tracking-[0.18em] mb-1">
@@ -423,7 +200,7 @@ function PrecinctPanel({ precinct, filters, onClose }) {
           <button
             onClick={onClose}
             className="text-neutral-500 hover:text-neutral-200 transition-colors p-1"
-            aria-label="Close panel"
+            aria-label="Close precinct panel" data-precinct-close
           >
             <svg width="14" height="14" viewBox="0 0 14 14">
               <path d="M2 2 L12 12 M12 2 L2 12" stroke="currentColor" strokeWidth="1.2" />
@@ -544,11 +321,9 @@ function Card({ title, sub, right, children, className = "" }) {
     <div className={`bg-neutral-950 border border-white/[0.06] rounded-md flex flex-col ${className}`}>
       <div className="flex flex-col gap-2 px-3.5 py-2.5 border-b border-white/[0.04] sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-[10px] font-mono text-neutral-400 tracking-[0.16em]">
-            {title}
-          </div>
+          <h3 className="chart-title">{title}</h3>
           {sub && (
-            <div className="text-[9.5px] font-mono text-neutral-600 mt-0.5">
+            <div className="text-[12px] text-neutral-400 mt-1">
               {sub}
             </div>
           )}
@@ -565,26 +340,25 @@ function Dashboard() {
   const data = window.NYPDData;
   const meta = data.META || {};
 
-  const [filters, setFilters] = useState({
-    hour: 22,
-    hourMode: "single", // 'single' | 'all'
-    dows: new Set([3, 4]), // Thu, Fri
-    month: 6,
-    colorBy: "demand",
-  });
+  const [filters, setFilters] = useState(defaultFilters);
 
   const [hoveredPrecinct, setHoveredPrecinct] = useState(null);
   const [selectedPrecinct, setSelectedPrecinct] = useState(null);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [hoveredMonth, setHoveredMonth] = useState(null);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
-    if (selectedPrecinct == null || window.innerWidth >= 1024) return undefined;
+    if (selectedPrecinct == null) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const previousFocus = document.activeElement;
+    document.querySelector("[data-precinct-close]")?.focus({ preventScroll: true });
+    const dismiss = (e) => { if (e.key === "Escape") setSelectedPrecinct(null); };
+    window.addEventListener("keydown", dismiss);
     return () => {
+      window.removeEventListener("keydown", dismiss);
       document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [selectedPrecinct]);
 
@@ -662,173 +436,56 @@ function Dashboard() {
     return out;
   }, [agg]);
 
-  const mobileFilterSummary = useMemo(() => {
-    const hour =
-      filters.hourMode === "all"
-        ? "24h avg"
-        : `${String(filters.hour).padStart(2, "0")}:00 ${hourLabel(filters.hour).toLowerCase()}`;
-    return `${MONTH_LABELS[filters.month - 1]} · ${summarizeDows(filters.dows)} · ${hour}`;
-  }, [filters]);
-
+  const windowLabel = MONTH_LABELS[filters.month - 1] + " 2025 · " +
+    summarizeDows(filters.dows) + " · " + (filters.hourMode === "all" ? "All hours" : timeOfDay(filters.hour));
   return (
-    <div className="min-h-screen lg:h-screen w-full flex flex-col bg-neutral-950 text-neutral-200 lg:overflow-hidden">
-      <TopBar kpis={kpis} filters={filters} />
-      <div className="flex flex-col lg:flex-row flex-1 lg:min-h-0">
-        <div className="lg:hidden border-b border-white/[0.06] bg-neutral-950 px-3 py-2.5">
-          <button
-            onClick={() => setMobileFiltersOpen((open) => !open)}
-            className="w-full flex items-start justify-between gap-3 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-left"
-          >
-            <div>
-              <div className="text-[9px] font-mono text-neutral-500 tracking-[0.18em]">
-                FILTERS
-              </div>
-              <div className="text-[11px] text-neutral-300 mt-1 leading-relaxed">
-                {mobileFilterSummary}
-              </div>
+    <div className="forecast-app">
+      <ForecastHeader />
+      <main className="forecast-main" id="main-content">
+        <FilterBar filters={filters} setFilters={setFilters} />
+        <ForecastStats kpis={kpis} allHours={filters.hourMode === "all"} />
+        <div className="forecast-workspace">
+          <section className="focus-card map-card" aria-labelledby="precinct-map-title">
+            <div className="card-top">
+              <div className="map-heading"><h2 id="precinct-map-title">Precinct forecast map</h2><span aria-live="polite">{windowLabel}</span></div>
+              <p>Click or tap a precinct for details, or select one from the ranking.</p>
             </div>
-            <span className="text-[10px] font-mono text-teal-300 shrink-0 pt-0.5">
-              {mobileFiltersOpen ? "HIDE" : "SHOW"}
-            </span>
-          </button>
+            <div className="forecast-map-frame">
+              <PrecinctMap precinctValues={mapValues} colorBy={filters.colorBy}
+                hovered={hoveredPrecinct} onHover={setHoveredPrecinct}
+                selected={selectedPrecinct} onSelect={setSelectedPrecinct}
+                classify={data.classify} />
+            </div>
+          </section>
+          <PrecinctRanking rows={topRanked} hovered={hoveredPrecinct} selected={selectedPrecinct}
+            onHover={setHoveredPrecinct} onSelect={setSelectedPrecinct} />
         </div>
-
-        <FilterRail
-          filters={filters}
-          setFilters={setFilters}
-          mobileOpen={mobileFiltersOpen}
-          onClose={() => setMobileFiltersOpen(false)}
-          meta={meta}
-        />
-
-        {/* Main canvas */}
-        <main className="flex-1 min-w-0 p-2 sm:p-3 flex flex-col gap-3 relative">
-          {/* Top section: map + side charts */}
-          <div className="flex flex-col lg:flex-row gap-3 lg:flex-1 lg:min-h-0" style={{ flexBasis: "65%" }}>
-            {/* Map */}
-            <Card
-              title="PRECINCT FORECAST MAP"
-              sub={`${filters.hourMode === "all" ? "24h avg" : `${String(filters.hour).padStart(2, "0")}:00`} · ${[...filters.dows].map(d => DAY_LABELS[d].slice(0,3)).join(", ")} · ${MONTH_LABELS[filters.month - 1]}`}
-              className="flex-1 min-w-0 min-h-[26rem] h-[62vh] max-h-[38rem] sm:h-[34rem] lg:h-auto lg:max-h-none overflow-hidden"
-              right={
-                <div className="hidden sm:flex items-center gap-2">
-                  {hoveredPrecinct && (
-                    <div className="flex items-center gap-2 px-2 py-1 bg-white/[0.04] rounded">
-                      <span className="text-[10px] font-mono text-neutral-500">P</span>
-                      <span className="text-[11px] font-mono text-neutral-100 tabular-nums">
-                        #{String(hoveredPrecinct).padStart(3, "0")}
-                      </span>
-                      <span className="text-[10px] font-mono text-neutral-400">
-                        {Math.round(agg.byPrecinct[hoveredPrecinct]?.avg || 0)} pred.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              }
-            >
-              <div className="w-full h-full -mx-3.5 -mb-3.5 -mt-3.5">
-                <div className="w-full h-full relative min-h-[21rem] sm:min-h-[25rem]">
-                  <PrecinctMap
-                    precinctValues={mapValues}
-                    colorBy={filters.colorBy}
-                    hovered={hoveredPrecinct}
-                    onHover={setHoveredPrecinct}
-                    selected={selectedPrecinct}
-                    onSelect={setSelectedPrecinct}
-                    classify={data.classify}
-                  />
-                </div>
-              </div>
+        <details className="more-analysis">
+          <summary><span><strong>More analysis</strong><small>Demand breakdown, time-of-day patterns, and the monthly trend</small></span></summary>
+          <div className="analysis-grid">
+            <Card title="Demand breakdown" sub="Share of precincts by demand level">
+              <div className="flex items-center justify-center min-h-[11rem]"><DonutChart data={donut} /></div>
             </Card>
-
-            {/* Right column */}
-            <div className="w-full lg:w-[400px] lg:shrink-0 flex flex-col gap-3 lg:min-h-0">
-              <Card
-                title="TOP 15 PRECINCTS"
-                sub="ranked by predicted incidents in window"
-                className="flex-1 lg:min-h-0 overflow-hidden min-h-[18rem] h-[20rem] lg:h-auto"
-              >
-                <div className="overflow-y-auto h-full -mx-3.5 -my-3.5 px-2 py-2">
-                  <RankedBarChart
-                    data={topRanked}
-                    hovered={hoveredPrecinct}
-                    onHover={setHoveredPrecinct}
-                    onClick={setSelectedPrecinct}
-                  />
-                </div>
-              </Card>
-
-              <Card title="DEMAND DISTRIBUTION"
-                    sub={`${data.PRECINCTS.length} precincts × ${filters.hourMode === "all" ? 24 : 1} hr × ${filters.dows.size} day${filters.dows.size > 1 ? "s" : ""}`}
-                    className="min-h-[16rem] h-[16rem] lg:h-auto">
-                <div className="flex items-center justify-center h-full">
-                  <DonutChart data={donut} />
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          {/* Bottom section: heatmap + line chart */}
-          <div className="flex flex-col lg:flex-row gap-3" style={{ flexBasis: "35%", minHeight: 0 }}>
-            <Card
-              title="CITYWIDE HEATMAP"
-              sub={`hour × day-of-week · ${MONTH_LABELS[filters.month - 1]}`}
-              className="flex-1 min-w-0 min-h-[21rem] h-[24rem] lg:h-auto"
-              right={
-                hoveredCell && (
-                  <div className="text-[10px] font-mono text-neutral-300">
-                    {DAY_LABELS[hoveredCell.d]} {String(hoveredCell.h).padStart(2, "0")}:00
-                    <span className="text-neutral-500 ml-2">
-                      {formatNum(hoveredCell.v)} incidents
-                    </span>
-                  </div>
-                )
-              }
-            >
-              <div className="h-full flex items-center overflow-x-auto pb-1">
-                <div className="w-full min-w-[40rem]">
-                  <HeatmapChart
-                    grid={cityHeat}
-                    onCellHover={setHoveredCell}
-                    hoveredCell={hoveredCell}
-                  />
-                </div>
-              </div>
+            <Card title="Monthly forecast" sub="Estimated citywide incident totals">
+              <LineChart data={monthly} currentMonth={hoveredMonth || filters.month}
+                onMonthHover={setHoveredMonth} height={145} />
             </Card>
-
-            <Card
-              title="MONTHLY TREND"
-              sub={`citywide incident totals · 12-month forecast`}
-              className="w-full lg:w-[42%] lg:shrink-0 min-h-[16rem] h-[17rem] lg:h-auto"
-              right={
-                hoveredMonth && (
-                  <div className="text-[10px] font-mono text-neutral-300">
-                    {MONTH_LABELS[hoveredMonth - 1]}
-                    <span className="text-neutral-500 ml-2">
-                      {formatNum(monthly[hoveredMonth - 1].value)}
-                    </span>
-                  </div>
-                )
-              }
-            >
-              <div className="h-full flex items-center">
-                <LineChart
-                  data={monthly}
-                  currentMonth={hoveredMonth || filters.month}
-                  onMonthHover={setHoveredMonth}
-                  height={140}
-                />
-              </div>
+            <Card title="Citywide activity by hour" sub={"Typical week in " + MONTH_LABELS[filters.month - 1]}
+              className="heat-card" right={hoveredCell && <span>{DAY_LABELS[hoveredCell.d]} · {timeOfDay(hoveredCell.h)} · {formatNum(hoveredCell.v)} estimated</span>}>
+              <div className="overflow-x-auto"><div className="min-w-[40rem]">
+                <HeatmapChart grid={cityHeat} onCellHover={setHoveredCell} hoveredCell={hoveredCell} />
+              </div></div>
             </Card>
           </div>
-
-          <PrecinctPanel
-            precinct={selectedPrecinct}
-            filters={filters}
-            onClose={() => setSelectedPrecinct(null)}
-          />
-        </main>
-      </div>
+        </details>
+        <footer className="forecast-footer">
+          <div>Historical records from <a href="https://opendata.cityofnewyork.us/" target="_blank" rel="noreferrer">NYC Open Data</a>. Forecasts are model estimates.</div>
+          <details><summary>Model details</summary><p>Gradient boosting · 2019–2025 source window · mean absolute error: 3.42 incidents per hour.</p>
+            {parseMetaDate(meta.predictionsUpdatedAt) && <p>Predictions last updated {formatMetaDate(meta.predictionsUpdatedAt)}.</p>}
+          </details>
+        </footer>
+        <PrecinctPanel precinct={selectedPrecinct} filters={filters} onClose={() => setSelectedPrecinct(null)} />
+      </main>
     </div>
   );
 }
