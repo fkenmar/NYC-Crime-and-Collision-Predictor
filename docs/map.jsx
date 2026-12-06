@@ -89,11 +89,24 @@ function PrecinctMap({
       maxZoom: 14,
     }).setView([40.7128, -73.97], 10);
 
-    // Use the bundled precinct geometry as the map, without external basemap tiles.
+    // Street context is optional: the bundled precinct overlay works without tiles.
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.attribution({ position: "bottomright", prefix: false })
       .addAttribution('<a href="https://data.cityofnewyork.us/d/y76i-bdw7" target="_blank" rel="noopener noreferrer">NYC Open Data</a>')
       .addTo(map);
+
+    const streetPane = map.createPane("streetBasemap");
+    streetPane.style.zIndex = "200";
+    streetPane.classList.add("street-basemap");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      pane: "streetBasemap",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      bounds: [[40.45, -74.35], [41.02, -73.60]],
+      noWrap: true,
+      keepBuffer: 2,
+      updateWhenIdle: true,
+      referrerPolicy: "strict-origin-when-cross-origin",
+    }).addTo(map);
 
     mapRef.current = map;
 

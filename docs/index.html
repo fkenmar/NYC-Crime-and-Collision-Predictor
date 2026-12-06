@@ -70,6 +70,7 @@
     .leaflet-container { background: #11191e !important; outline: none; }
     .leaflet-container .leaflet-control-attribution { background: #11191e; color: #a3a3a3; }
     .leaflet-control-attribution a { color: #b5d1d0; }
+    .leaflet-container .street-basemap { filter: grayscale(1) invert(.9) brightness(.84); opacity: .65; }
     .leaflet-control-zoom a {
       background: rgba(20,20,20,0.9) !important;
       color: #e5e5e5 !important;
@@ -88,7 +89,7 @@
   <div id="root"></div>
   <script src="data.js"></script>
   <script type="text/babel" src="charts.jsx"></script>
-  <script type="text/babel" src="map.jsx"></script>
+  <script type="text/babel" src="map.jsx?v=osm1"></script>
   <script type="text/babel" src="app.jsx"></script>
 </body>
 </html>
